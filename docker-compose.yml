@@ -1,0 +1,18 @@
+services:
+  weatherapp:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      ARSO_BASE_URL: https://meteo.arso.gov.si/uploads/probase/www/observ/surface/text/sl
+      ARSO_CONNECT_TIMEOUT_MS: 3000
+      ARSO_READ_TIMEOUT_MS: 5000
+      ARSO_RETRY_MAX_ATTEMPTS: 3
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/actuator/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
