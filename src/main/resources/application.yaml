@@ -1,0 +1,20 @@
+spring:
+  application:
+    name: weatherApp
+  cache:
+    type: caffeine
+    caffeine:
+      spec: expireAfterWrite=10m,maximumSize=100
+
+arso:
+  base-url: https://meteo.arso.gov.si/uploads/probase/www/observ/surface/text/sl
+  connect-timeout-ms: 3000
+  read-timeout-ms: 5000
+  retry-max-attempts: 3
+  retry-delay-ms: 500
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
