@@ -1,0 +1,255 @@
+openapi: 3.1.0
+
+info:
+  title: Weather API
+  description: |
+    Retrieves current weather observations from ARSO
+    (Agencija Republike Slovenije za okolje — Slovenian Environment Agency).
+    
+    Data is refreshed every ~10 minutes and cached in-process for the same duration.
+    All timestamps are ISO-8601 UTC unless the source provides local time (in which
+    case the offset is preserved).
+    
+    Error responses conform to RFC 7807 Problem Details (application/problem+json).
+  version: 1.0.0
+  contact:
+    name: Weather App Support
+    email: support@example.com
+  license:
+    name: MIT
+
+servers:
+  - url: http://localhost:8080
+    description: Local development
+  - url: https://api.example.com
+    description: Production
+
+tags:
+  - name: weather
+    description: Current weather observations
+
+paths:
+
+  /api/v1/weather:
+    get:
+      tags: [weather]
+      operationId: getAllStationsWeather
+      summary: Get current weather for all stations
+      description: |
+        Returns the latest weather observation for every ARSO automatic
+        meteorological station (AMS). Results are cached for up to 10 minutes.
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
+          description: Maximum number of stations to return
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+          description: Number of stations to skip (for pagination)
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeatherListResponse'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/weather/{stationId}:
+    get:
+      tags: [weather]
+      operationId: getStationWeather
+      summary: Get current weather for a specific station
+      description: |
+        Returns the latest weather observation for a single ARSO AMS station.
+        Station IDs follow the ARSO internal coding scheme, e.g. `LJUBL-ANA_BEZIGRAD`.
+      parameters:
+        - name: stationId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+            pattern: '^[A-Z0-9_\-]+$'
+          description: ARSO internal station identifier
+          example: LJUBL-ANA_BEZIGRAD
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeatherStationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+  schemas:
+
+    WeatherStationResponse:
+      type: object
+      required:
+        - stationId
+        - stationName
+        - observedAt
+      properties:
+        stationId:
+          type: string
+          example: LJUBL-ANA_BEZIGRAD
+        stationName:
+          type: string
+          example: Ljubljana - Bežigrad
+        temperature:
+          type: number
+          format: double
+          example: 18.4
+          nullable: true
+        temperatureUnit:
+          type: string
+          example: "°C"
+          default: "°C"
+        humidity:
+          type: integer
+          minimum: 0
+          maximum: 100
+          example: 62
+          nullable: true
+        pressureHpa:
+          type: number
+          format: double
+          example: 1013.2
+          nullable: true
+        windSpeedMs:
+          type: number
+          format: double
+          minimum: 0
+          example: 3.2
+          nullable: true
+        windDirection:
+          type: string
+          example: S
+          nullable: true
+        cloudCover:
+          type: string
+          example: Pretežno jasno
+          nullable: true
+        weatherPhenomenon:
+          type: string
+          example: Brez padavin
+          nullable: true
+        observedAt:
+          type: string
+          format: date-time
+          example: "2026-06-10T10:00:00+02:00"
+
+    WeatherListResponse:
+      type: object
+      required:
+        - data
+        - total
+        - limit
+        - offset
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeatherStationResponse'
+        total:
+          type: integer
+          example: 47
+        limit:
+          type: integer
+          example: 100
+        offset:
+          type: integer
+          example: 0
+
+    ProblemDetail:
+      type: object
+      required:
+        - type
+        - title
+        - status
+      properties:
+        type:
+          type: string
+          format: uri
+          example: https://api.example.com/problems/station-not-found
+        title:
+          type: string
+          example: Station Not Found
+        status:
+          type: integer
+          example: 404
+        detail:
+          type: string
+          example: No weather station found with ID 'UNKNOWN_ID'
+        instance:
+          type: string
+          format: uri
+          example: /api/v1/weather/UNKNOWN_ID
+        timestamp:
+          type: string
+          format: date-time
+          example: "2026-06-10T10:05:00Z"
+
+  responses:
+    BadRequest:
+      description: The request was malformed or failed validation
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+
+    NotFound:
+      description: The requested weather station was not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+
+    BadGateway:
+      description: ARSO returned an unexpected or unparseable response
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+
+    ServiceUnavailable:
+      description: ARSO is currently unreachable
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+
+    InternalServerError:
+      description: An unexpected server error occurred
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+
