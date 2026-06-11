@@ -42,7 +42,7 @@ public class ArsoClient {
             backoff = @Backoff(delayExpression = "${arso.retry-delay-ms:500}", multiplier = 2)
     )
     public List<WeatherObservation> fetchAllStations() {
-        String url = arsoProperties.getBaseUrl() + "/observationAms_latest.xml";
+        String url = arsoProperties.getBaseUrl() + "/observation_si_latest.xml";
         log.debug("Fetching all stations from ARSO: {}", url);
         long start = System.currentTimeMillis();
 
